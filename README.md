@@ -1,36 +1,190 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 在庫管理 SaaS(マルチテナント手前)
 
-## Getting Started
+![デモ画面](docs/images/demo.png)
 
-First, run the development server:
+> デモ画像は完成後に撮影して差し替えます(`docs/images/demo.png`)。
+
+## プロジェクトの概要
+
+小規模な EC 運営会社で、複数のスタッフが同じ店舗の商品マスタや在庫数を日々更新する現場向けの在庫管理 SaaS です。スプレッドシート管理で起きていた次の問題の解消を目的としています。
+
+- 同時編集による数値ズレ
+- 誰がいつ在庫や商品情報を動かしたか分からない
+- 発注点割れの見落とし
+
+1人のユーザーが複数店舗に所属でき、店舗ごとに役割(管理者 / スタッフ)を持てます。
+
+### 達成基準
+
+1. 100 SKU 登録状態で、一覧表示・検索・絞り込み・入出庫がストレスなく動く
+2. いかなる操作・同時アクセスでも在庫数がマイナス(0未満)にならない
+3. 所属していない店舗のデータを、画面だけでなく API 経由でも閲覧・更新できない
+4. 管理者・許可されたスタッフ・一般スタッフの権限境界が、画面と API の両方で守られる
+5. 在庫の変動と商品マスタの変更が、誰が・いつ・何をしたか分かる形で記録される
+
+### 主な機能
+
+| 分類 | 内容 |
+| --- | --- |
+| 認証・店舗参加 | メール+パスワード認証。サインアップ時に「新規店舗作成」または「招待コードで参加」を選択。複数店舗の切り替え、別店舗への参加・作成 |
+| 商品管理 | 一覧(商品名・SKU の部分一致検索、要発注フィルター)、新規登録、編集、論理削除 |
+| 在庫操作 | クイック入出庫、棚卸し調整(実在庫数を入力して差分を自動計算、理由メモ必須)。現在庫の直接上書きは不可 |
+| 履歴 | 在庫履歴・編集履歴を店舗全体と商品ごとに表示。区分・期間での絞り込み、1ページ10件のページ送り |
+| 閾値アラート | 出庫・棚卸し減少で在庫が発注点を下回った初回のみ Resend でメール通知。回復で再通知可能に戻す |
+| 店舗設定・メンバー管理 | 店舗名・通知先メール変更、招待コードの確認・再発行(管理者のみ)、メンバーの権限変更・削除 |
+
+### 権限
+
+| 操作 | 一般スタッフ | 許可されたスタッフ | 管理者(owner) |
+| --- | :---: | :---: | :---: |
+| 商品の新規登録・入出庫・棚卸し調整・履歴閲覧 | ○ | ○ | ○ |
+| 商品マスタ(商品名・SKU・発注点)の編集 | - | `can_edit_products` が ON なら○ | ○ |
+| 新しい店舗の作成(ログイン後) | - | `can_create_store` が ON なら○ | ○ |
+| 商品の削除、店舗設定変更、招待コード再発行、メンバー管理 | - | - | ○ |
+
+### 画面構成
+
+| 画面 | パス |
+| --- | --- |
+| ログイン・新規登録 | `/login`, `/signup` |
+| 商品一覧ダッシュボード | `/products` |
+| 商品新規登録 | `/products/new` |
+| 商品詳細・編集 | `/products/[id]` |
+| 履歴一覧 | `/logs` |
+| 店舗設定 | `/settings` |
+
+### 開発のステップ
+
+1フェーズずつ設計の承認を得てから実装します。
+
+| フェーズ | 内容 | 状況 |
+| --- | --- | --- |
+| 1 | DB テーブル設計・RPC 関数・RLS 設計 | SQL作成・ローカル検証済み(Supabase未適用) |
+| 2 | 認証・店舗作成・招待コード参加 | 未着手 |
+| 3 | 商品 CRUD(一覧・登録・編集・削除)と検索・要発注フィルター | 未着手 |
+| 4 | 入出庫・棚卸し調整・履歴表示 | 未着手 |
+| 5 | 閾値アラートメール通知 & 店舗設定 | 未着手 |
+| 6 | 達成基準テスト & 総仕上げ(100 SKU 検証、他店舗 API 遮断テスト、デプロイ) | 未着手 |
+
+## 使用技術
+
+| 分類 | 技術 |
+| --- | --- |
+| フレームワーク | Next.js (App Router) / React / TypeScript |
+| スタイリング | Tailwind CSS |
+| バックエンド・認証・DB | Supabase (PostgreSQL, Auth, RLS) |
+| メール送信 | Resend |
+
+## 全体のフロー
+
+```
+画面操作 → Server Action → Supabase(RPC 関数 / RLS 付きクエリ) → PostgreSQL
+                                     │
+                                     └─ 在庫更新 + stock_logs 記録(同一トランザクション)
+                                             │
+                                             └─ 閾値割れ(初回のみ) → Resend でメール通知
+```
+
+### データモデル
+
+| テーブル | 役割 |
+| --- | --- |
+| `profiles` | ユーザー表示名、前回開いた店舗(`last_store_id`) |
+| `stores` | 店舗、通知先メール |
+| `store_members` | 店舗とユーザーの中間テーブル。役割と2つの許可フラグ |
+| `store_invites` | 招待コード(owner だけが読める) |
+| `products` | 商品マスタ、現在庫、閾値、通知済みフラグ、論理削除日時 |
+| `stock_logs` | 在庫変動履歴(商品登録 / 入庫 / 出庫 / 棚卸し調整) |
+| `product_edit_logs` | 商品マスタの編集・削除履歴 |
+
+## 学んだ事
+
+> 完成後に記入します。詳細は [docs/learning-notes.md](docs/learning-notes.md)(作成予定)にまとめます。
+
+- (記入予定)
+- (記入予定)
+- (記入予定)
+
+## こだわった点
+
+- **店舗の分離を DB 層で守る**: 全テーブルで RLS を有効化し、画面だけでなくブラウザの開発者ツールや外部からの API 直接リクエストでも他店舗のデータに触れない設計にしました。
+- **マイナス在庫を物理的に防ぐ**: `products.stock` に `CHECK (stock >= 0)` を付け、在庫増減と履歴記録は PostgreSQL の RPC 関数内で `FOR UPDATE` の排他ロックをかけた単一トランザクションで実行します。現在庫を直接上書きする画面は作りません。
+- **通知スパムの防止**: `low_stock_notified` フラグで、閾値を下回った初回だけ通知し、回復したらリセットします。メール送信が失敗しても在庫更新は確定させます。
+- **監査性**: 商品マスタの変更は `products` の更新トリガーで `product_edit_logs` に自動記録し、画面を通らない更新でも漏れないようにしました。商品は論理削除にして、削除後も履歴を追えます。
+- **招待コードの秘匿**: RLS は行単位の制御のため、`stores` に置くと staff にも見えてしまいます。そこで `store_invites` に分離し、owner のみ参照可能にしました。
+
+## 改善点
+
+> 完成後に、実際に入れなかった機能を踏まえて記入します。現時点で想定している方針は次のとおりです。
+
+- 大規模化時のテナント分離方式の見直し(現在は同一 DB・行レベル分離。スキーマ分離・DB 分離を検討)
+- (記入予定)
+
+## 検証結果
+
+> フェーズ6で、本番環境の実機確認と計測を行ったあとに記入します。
+
+### 受け入れ確認(12項目)
+
+| # | 確認項目 | 結果 | 備考 |
+| --- | --- | --- | --- |
+| 1 | 招待コードと権限分離 | (未検証) | |
+| 2 | 商品登録ログと監査性 | (未検証) | |
+| 3 | マイナス在庫の完全防止(同時出庫を含む) | (未検証) | |
+| 4 | 閾値アラート通知と再送制御 | (未検証) | |
+| 5 | 他店舗データの完全遮断 | (未検証) | |
+| 6 | 100 SKU パフォーマンス計測 | (未検証) | |
+| 7 | 商品マスタの編集権限 | (未検証) | |
+| 8 | 編集履歴 | (未検証) | |
+| 9 | 複数店舗への所属 | (未検証) | |
+| 10 | 店舗の新規作成権限 | (未検証) | |
+| 11 | SKU の再利用禁止 | (未検証) | |
+| 12 | 履歴の絞り込みとページ送り | (未検証) | |
+
+### パフォーマンス計測(100 SKU)
+
+- 測定条件: Supabase 東京リージョン(ap-northeast-1)、光回線、PC の Chrome
+- 合格基準: 操作開始から描画完了まで 1秒以内
+
+| 操作 | 1回目 | 2回目 | 3回目 |
+| --- | --- | --- | --- |
+| `/products` 初期表示 | (未計測) | (未計測) | (未計測) |
+| 商品名・SKU の部分一致検索 | (未計測) | (未計測) | (未計測) |
+| 要発注フィルター切替 | (未計測) | (未計測) | (未計測) |
+
+## セットアップ方法
+
+> アプリの実装が進んだ段階で、実際の手順に合わせて更新します。
+
+### 必要なもの
+
+- Node.js
+- Supabase プロジェクト(東京リージョン推奨)
+- Resend アカウント(メール通知を試す場合)
+
+### 手順
+
+```bash
+npm install
+```
+
+プロジェクト直下に `.env.local` を作り、次の環境変数を設定します(値は各サービスの管理画面で確認してください)。
+
+| 環境変数 | 用途 |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase の URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase の公開用キー |
+| `SUPABASE_SERVICE_ROLE_KEY` | サーバーサイド専用。クライアントへ露出させない |
+| `RESEND_API_KEY` | サーバーサイド専用。クライアントへ露出させない |
+
+`supabase/migrations/` の SQL を番号順に Supabase の SQL Editor で実行し、テーブル・関数・RLS を作成します(フェーズ1完成後に追加予定)。
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+[http://localhost:3000](http://localhost:3000) を開きます。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## ライセンス
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+MIT License(著作権者: kasiyuha9528)。`LICENSE` ファイルは今後追加します。
