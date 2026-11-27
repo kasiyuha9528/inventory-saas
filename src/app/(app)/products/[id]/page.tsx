@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { switchStoreToProduct } from "@/app/(app)/store-actions";
+import AdjustStockForm from "@/components/AdjustStockForm";
 import DeleteProductButton from "@/components/DeleteProductButton";
 import { EditLogTable, StockLogTable } from "@/components/history/HistoryTables";
 import Pager from "@/components/history/Pager";
@@ -8,6 +9,7 @@ import { EditProductForm } from "@/components/ProductForm";
 import StatusBadge from "@/components/StatusBadge";
 import { getAppContext } from "@/lib/auth";
 import { getProductEditLogs, getProductStockLogs } from "@/lib/history";
+import { parsePage } from "@/lib/history-params";
 import { getProduct } from "@/lib/products";
 
 type Props = PageProps<"/products/[id]">;
@@ -19,11 +21,6 @@ export default function ProductPage(props: Props) {
     </Suspense>
   );
 }
-
-const toPage = (value: string | string[] | undefined) => {
-  const page = Number(value);
-  return Number.isInteger(page) && page > 0 ? page : 1;
-};
 
 const backLink = (
   <Link href="/products" className="text-sm text-blue-700 underline">
@@ -70,8 +67,8 @@ async function ProductDetail({ params, searchParams }: Props) {
     );
   }
 
-  const stockPage = toPage(query.stockPage);
-  const editPage = toPage(query.editPage);
+  const stockPage = parsePage(query.stockPage);
+  const editPage = parsePage(query.editPage);
   const [stockLogs, editLogs] = await Promise.all([
     getProductStockLogs(product.id, stockPage),
     getProductEditLogs(product.id, editPage),
@@ -116,10 +113,19 @@ async function ProductDetail({ params, searchParams }: Props) {
             }
           />
         </div>
-        <div className={`${card} self-start`}>
-          <h2 className="mb-2 text-sm font-semibold">現在の在庫数</h2>
-          <p className="text-3xl font-bold tabular-nums">{product.stock.toLocaleString("ja-JP")}</p>
-          <p className="mt-2 text-xs text-gray-500">在庫数は、入庫・出庫・棚卸しでだけ変わります。</p>
+        <div className="space-y-4">
+          <div className={card}>
+            <h2 className="mb-2 text-sm font-semibold">現在の在庫数</h2>
+            <p className="text-3xl font-bold tabular-nums">{product.stock.toLocaleString("ja-JP")}</p>
+            <p className="mt-2 text-xs text-gray-500">在庫数は、入庫・出庫・棚卸しでだけ変わります。</p>
+          </div>
+          {/* 棚卸しは全員が使える。削除した商品には出さない */}
+          {!deleted && (
+            <div className={card}>
+              <h2 className="mb-3 text-sm font-semibold">棚卸し（在庫数の調整）</h2>
+              <AdjustStockForm key={product.id} productId={product.id} stock={product.stock} />
+            </div>
+          )}
         </div>
       </div>
 

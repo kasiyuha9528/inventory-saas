@@ -1,5 +1,6 @@
 // 入力チェック。問題がなければ null、あれば項目の下に出す日本語を返す。
 import {
+  ADJUST_MEMO_MAX,
   EMAIL_MAX,
   INVITE_CODE_LENGTH,
   PASSWORD_MAX,
@@ -9,7 +10,7 @@ import {
   SKU_MAX,
   STORE_NAME_MAX,
 } from "@/config/limits";
-import { INVALID_INVITE_MESSAGE } from "@/lib/errors";
+import { INVALID_INVITE_MESSAGE, INVALID_QTY_MESSAGE } from "@/lib/errors";
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const INVITE_PATTERN = new RegExp(`^[A-Z0-9]{${INVITE_CODE_LENGTH}}$`);
@@ -68,6 +69,21 @@ export function countError(value: string, label: string): string | null {
   if (!value) return `${label}を入力してください。`;
   if (!/^[0-9]+$/.test(value) || Number(value) > QUANTITY_MAX) {
     return `${label}は0〜${QUANTITY_MAX.toLocaleString("ja-JP")}の整数で入力してください。`;
+  }
+  return null;
+}
+
+/** 入庫・出庫の数量(1〜上限の整数) */
+export function quantityError(value: string): string | null {
+  const ok = /^[0-9]+$/.test(value) && Number(value) >= 1 && Number(value) <= QUANTITY_MAX;
+  return ok ? null : INVALID_QTY_MESSAGE;
+}
+
+/** 棚卸しの理由(必須) */
+export function adjustMemoError(memo: string): string | null {
+  if (!memo) return "調整理由を入力してください。";
+  if (length(memo) > ADJUST_MEMO_MAX) {
+    return `調整理由は${ADJUST_MEMO_MAX}文字以内で入力してください。`;
   }
   return null;
 }

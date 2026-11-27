@@ -55,7 +55,7 @@ export default function Menu({ displayName, stores, currentStoreId, canCreateSto
                 商品の新規登録
               </Link>
               <Link href="/logs" onClick={close} className={link}>
-                履歴
+                履歴一覧
               </Link>
               <Link href="/settings" onClick={close} className={link}>
                 店舗設定

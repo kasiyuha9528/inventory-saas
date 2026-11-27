@@ -1,9 +1,9 @@
-// 在庫履歴・編集履歴の表(3-17、3-18)。商品詳細と、フェーズ4の履歴一覧で使う
+// 在庫履歴・編集履歴の表(3-17、3-18)。商品詳細と履歴一覧で使う
 import type { ReactNode } from "react";
 import { formatDateTime } from "@/lib/format";
 import type { EditChange, EditLog, StockLog, StockLogType } from "@/lib/history";
 
-const STOCK_TYPE_LABEL: Record<StockLogType, string> = {
+export const STOCK_TYPE_LABEL: Record<StockLogType, string> = {
   initial: "商品登録",
   inbound: "入庫",
   outbound: "出庫",
@@ -32,11 +32,18 @@ function ProductCell({ product }: { product: StockLog["product"] }) {
   );
 }
 
-function Table({ headers, empty, children }: { headers: string[]; empty: boolean; children: ReactNode }) {
+type TableProps = {
+  headers: string[];
+  empty: boolean;
+  emptyMessage: string;
+  children: ReactNode;
+};
+
+function Table({ headers, empty, emptyMessage, children }: TableProps) {
   if (empty) {
     return (
       <p className="rounded border border-gray-200 bg-white p-4 text-sm text-gray-600">
-        履歴はありません。
+        {emptyMessage}
       </p>
     );
   }
@@ -58,9 +65,14 @@ function Table({ headers, empty, children }: { headers: string[]; empty: boolean
   );
 }
 
-export function StockLogTable({ logs }: { logs: StockLog[] }) {
+const NO_LOGS = "履歴はありません。";
+
+type LogsProps<T> = { logs: T[]; emptyMessage?: string };
+
+export function StockLogTable({ logs, emptyMessage = NO_LOGS }: LogsProps<StockLog>) {
   return (
     <Table
+      emptyMessage={emptyMessage}
       headers={["日時", "商品名・SKU", "区分", "増減", "変化後の在庫数", "操作した人", "理由"]}
       empty={logs.length === 0}
     >
@@ -79,9 +91,13 @@ export function StockLogTable({ logs }: { logs: StockLog[] }) {
   );
 }
 
-export function EditLogTable({ logs }: { logs: EditLog[] }) {
+export function EditLogTable({ logs, emptyMessage = NO_LOGS }: LogsProps<EditLog>) {
   return (
-    <Table headers={["日時", "商品名・SKU", "操作した人", "変更内容"]} empty={logs.length === 0}>
+    <Table
+      headers={["日時", "商品名・SKU", "操作した人", "変更内容"]}
+      empty={logs.length === 0}
+      emptyMessage={emptyMessage}
+    >
       {logs.map((log) => (
         <tr key={log.id}>
           <td className={nowrap}>{formatDateTime(log.createdAt)}</td>

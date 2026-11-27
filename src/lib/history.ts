@@ -56,27 +56,46 @@ function common(row: CommonRow) {
 
 const EMBED = "id, created_at, profiles(display_name), products(name, sku, deleted_at)";
 
+/** どの履歴を取るか。店舗全体(履歴一覧)か、商品1件(商品詳細) */
+type Scope = { storeId: string } | { productId: string };
+
+type Filter = {
+  scope: Scope;
+  type?: StockLogType;
+  /** この日時以降(含む) */
+  since?: string;
+  /** この日時より前(含まない) */
+  before?: string;
+};
+
 /** 新しい順に1ページ分を取得する。範囲外のページを指定されたら、1ページ目を返す */
 async function fetchPage<T>(
   table: "stock_logs" | "product_edit_logs",
   columns: string,
-  productId: string,
+  filter: Filter,
   page: number,
   convert: (row: never) => T,
 ): Promise<HistoryPage<T>> {
   const supabase = await createClient();
   const from = (page - 1) * HISTORY_PAGE_SIZE;
-  const { data, error, count } = await supabase
-    .from(table)
-    .select(`${EMBED}, ${columns}`, { count: "exact" })
-    .eq("product_id", productId)
+  let query = supabase.from(table).select(`${EMBED}, ${columns}`, { count: "exact" });
+  // RLS は所属するすべての店舗を見せるので、表示中の店舗にはここで絞る
+  query =
+    "storeId" in filter.scope
+      ? query.eq("store_id", filter.scope.storeId)
+      : query.eq("product_id", filter.scope.productId);
+  if (filter.type) query = query.eq("type", filter.type);
+  if (filter.since) query = query.gte("created_at", filter.since);
+  if (filter.before) query = query.lt("created_at", filter.before);
+
+  const { data, error, count } = await query
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .range(from, from + HISTORY_PAGE_SIZE - 1);
 
   // PGRST103 = 指定した範囲に行がない
   if (page > 1 && (error?.code === "PGRST103" || data?.length === 0)) {
-    return fetchPage(table, columns, productId, 1, convert);
+    return fetchPage(table, columns, filter, 1, convert);
   }
   if (error) {
     console.error(`[history ${table}]`, error.code, error.message);
@@ -90,13 +109,21 @@ async function fetchPage<T>(
   };
 }
 
-export function getProductStockLogs(productId: string, page: number) {
+type StockRow = CommonRow & {
+  type: StockLogType;
+  delta: number;
+  stock_after: number;
+  memo: string | null;
+};
+type EditRow = CommonRow & { kind: "edit" | "delete"; changes: EditChange[] };
+
+function stockLogs(filter: Filter, page: number) {
   return fetchPage<StockLog>(
     "stock_logs",
     "type, delta, stock_after, memo",
-    productId,
+    filter,
     page,
-    (row: CommonRow & { type: StockLogType; delta: number; stock_after: number; memo: string | null }) => ({
+    (row: StockRow) => ({
       ...common(row),
       type: row.type,
       delta: row.delta,
@@ -106,16 +133,29 @@ export function getProductStockLogs(productId: string, page: number) {
   );
 }
 
-export function getProductEditLogs(productId: string, page: number) {
-  return fetchPage<EditLog>(
-    "product_edit_logs",
-    "kind, changes",
-    productId,
-    page,
-    (row: CommonRow & { kind: "edit" | "delete"; changes: EditChange[] }) => ({
-      ...common(row),
-      kind: row.kind,
-      changes: row.changes,
-    }),
-  );
+function editLogs(filter: Filter, page: number) {
+  return fetchPage<EditLog>("product_edit_logs", "kind, changes", filter, page, (row: EditRow) => ({
+    ...common(row),
+    kind: row.kind,
+    changes: row.changes,
+  }));
 }
+
+export const getProductStockLogs = (productId: string, page: number) =>
+  stockLogs({ scope: { productId } }, page);
+
+export const getProductEditLogs = (productId: string, page: number) =>
+  editLogs({ scope: { productId } }, page);
+
+type Period = { since?: string; before?: string };
+
+/** 店舗全体の在庫履歴(3-17) */
+export const getStoreStockLogs = (
+  storeId: string,
+  page: number,
+  options: Period & { type?: StockLogType },
+) => stockLogs({ scope: { storeId }, ...options }, page);
+
+/** 店舗全体の編集履歴(3-18) */
+export const getStoreEditLogs = (storeId: string, page: number, period: Period) =>
+  editLogs({ scope: { storeId }, ...period }, page);

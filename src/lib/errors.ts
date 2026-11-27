@@ -1,8 +1,15 @@
+import { QUANTITY_MAX } from "@/config/limits";
+
 export const GENERIC_MESSAGE =
   "エラーが発生しました。時間をおいてもう一度お試しください。";
 
 export const INVALID_INVITE_MESSAGE =
   "招待コードが正しくないか、すでに無効になっています。管理者に最新のコードを確認してください。";
+
+export const INVALID_QTY_MESSAGE = "数量は1以上の整数で入力してください。";
+
+export const stockOverMessage = () =>
+  `在庫数が${QUANTITY_MAX.toLocaleString("ja-JP")}を超えるため、入庫できません。`;
 
 type Detail = Record<string, string | number | undefined>;
 
@@ -17,7 +24,7 @@ const MESSAGES: Record<string, (detail: Detail) => string> = {
     `このSKUは削除済みの商品（${d.product_name ?? ""}）で使われているため使用できません。`,
   INSUFFICIENT_STOCK: (d) =>
     `在庫が不足しています（現在庫 ${d.stock ?? "?"}個 ／ 出庫しようとした数 ${d.requested ?? "?"}個）。`,
-  INVALID_QTY: () => "数量は1以上の整数で入力してください。",
+  INVALID_QTY: () => INVALID_QTY_MESSAGE,
   NO_DIFFERENCE: () => "差分がないため、調整は不要です。",
   MEMO_REQUIRED: () => "調整理由を入力してください。",
 };
