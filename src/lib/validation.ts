@@ -4,6 +4,9 @@ import {
   INVITE_CODE_LENGTH,
   PASSWORD_MAX,
   PASSWORD_MIN,
+  PRODUCT_NAME_MAX,
+  QUANTITY_MAX,
+  SKU_MAX,
   STORE_NAME_MAX,
 } from "@/config/limits";
 import { INVALID_INVITE_MESSAGE } from "@/lib/errors";
@@ -38,6 +41,33 @@ export function storeNameError(name: string): string | null {
   if (!name) return "店舗名を入力してください。";
   if (length(name) > STORE_NAME_MAX) {
     return `店舗名は${STORE_NAME_MAX}文字以内で入力してください。`;
+  }
+  return null;
+}
+
+const SKU_PATTERN = /^[A-Za-z0-9_-]+$/;
+
+export function skuError(sku: string): string | null {
+  if (!sku) return "SKUを入力してください。";
+  if (sku.length > SKU_MAX || !SKU_PATTERN.test(sku)) {
+    return `SKUは半角英数字と「-」「_」で、${SKU_MAX}文字以内で入力してください。`;
+  }
+  return null;
+}
+
+export function productNameError(name: string): string | null {
+  if (!name) return "商品名を入力してください。";
+  if (length(name) > PRODUCT_NAME_MAX) {
+    return `商品名は${PRODUCT_NAME_MAX}文字以内で入力してください。`;
+  }
+  return null;
+}
+
+/** 在庫数・発注点の入力チェック(0〜上限の整数) */
+export function countError(value: string, label: string): string | null {
+  if (!value) return `${label}を入力してください。`;
+  if (!/^[0-9]+$/.test(value) || Number(value) > QUANTITY_MAX) {
+    return `${label}は0〜${QUANTITY_MAX.toLocaleString("ja-JP")}の整数で入力してください。`;
   }
   return null;
 }

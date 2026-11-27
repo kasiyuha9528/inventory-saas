@@ -4,13 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAppContext } from "@/lib/auth";
 import { rpcErrorMessage } from "@/lib/errors";
+import { isUuid } from "@/lib/products";
 import { createClient } from "@/lib/supabase/server";
 import { inviteCodeError, normalizeInviteCode, storeNameError } from "@/lib/validation";
 
 export type StoreFormState = { error?: string; value?: string } | undefined;
 
-/** 表示中の店舗を切り替える(profiles.last_store_id を更新。所属店舗以外は RLS が拒否) */
-export async function switchStore(storeId: string) {
+/** 表示中の店舗を記録する(profiles.last_store_id を更新。所属店舗以外は RLS が拒否) */
+async function saveCurrentStore(storeId: string) {
   const { userId } = await getAppContext();
   const supabase = await createClient();
 
@@ -22,11 +23,22 @@ export async function switchStore(storeId: string) {
 
   if (error || !data?.length) {
     console.error("[switchStore]", error?.message);
-    return;
+    return false;
   }
 
   revalidatePath("/", "layout");
-  redirect("/products");
+  return true;
+}
+
+/** 表示中の店舗を切り替えて、その店舗の商品一覧を開く(3-6) */
+export async function switchStore(storeId: string) {
+  if (await saveCurrentStore(storeId)) redirect("/products");
+}
+
+/** 別の店舗の商品を開いたときに、店舗を切り替えてその商品を開く */
+export async function switchStoreToProduct(storeId: string, productId: string) {
+  if (!isUuid(productId)) return;
+  if (await saveCurrentStore(storeId)) redirect(`/products/${productId}`);
 }
 
 /** 招待コードで店舗に staff として参加する(判定は RPC join_store) */

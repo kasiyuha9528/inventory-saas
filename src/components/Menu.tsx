@@ -51,6 +51,9 @@ export default function Menu({ displayName, stores, currentStoreId, canCreateSto
               <Link href="/products" onClick={close} className={link}>
                 商品一覧
               </Link>
+              <Link href="/products/new" onClick={close} className={link}>
+                商品の新規登録
+              </Link>
               <Link href="/logs" onClick={close} className={link}>
                 履歴
               </Link>
