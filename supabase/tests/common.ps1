@@ -3,7 +3,15 @@
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$envPath = Join-Path $PSScriptRoot "..\..\.env.local"
+# 接続先の設定ファイル。公開した環境を確かめるときは、先に指定する(ファイルはコミットしない)
+#   $env:INVENTORY_ENV_FILE = ".env.demo"
+$envFile = if ($env:INVENTORY_ENV_FILE) { $env:INVENTORY_ENV_FILE } else { ".env.local" }
+$envPath = Join-Path $PSScriptRoot "..\..\$envFile"
+if (-not (Test-Path $envPath)) {
+    Write-Host "設定ファイル $envFile がありません。" -ForegroundColor Red
+    exit 1
+}
+Write-Host "接続先の設定ファイル: $envFile" -ForegroundColor Cyan
 $settings = @{}
 foreach ($line in Get-Content $envPath -Encoding UTF8) {
     if ($line -match '^\s*(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_ANON_KEY)\s*=\s*(.+?)\s*$') {
@@ -68,7 +76,7 @@ function Write-Result($Passed, $Label, $Note) {
     }
 }
 
-$email = Read-Host "staff の利用者のメールアドレス"
+$email = Read-Host "確認に使う利用者のメールアドレス"
 $secure = Read-Host "パスワード(画面には表示されません)" -AsSecureString
 $password = (New-Object System.Net.NetworkCredential("", $secure)).Password
 
