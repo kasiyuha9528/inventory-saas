@@ -66,9 +66,14 @@ export default function AdjustStockForm({ productId, stock }: { productId: strin
         </p>
       )}
       {result?.ok && (
-        <p role="status" className="text-sm text-green-700">
-          {result.message}
-        </p>
+        <div role="status" className="space-y-2 text-sm">
+          <p className="text-green-700">{result.message}</p>
+          {result.warning && (
+            <p className="rounded border border-amber-400 bg-amber-50 p-2 text-amber-900">
+              {result.warning}
+            </p>
+          )}
+        </div>
       )}
       <button
         type="submit"

@@ -88,6 +88,11 @@ export function adjustMemoError(memo: string): string | null {
   return null;
 }
 
+/** 通知先メール(3-20)。空欄も、要件定義書の形式のエラーにする */
+export function notificationEmailError(email: string): string | null {
+  return emailError(email) ? "メールアドレスの形式が正しくありません。" : null;
+}
+
 /** 小文字で入力しても大文字として扱う */
 export const normalizeInviteCode = (code: string) => code.trim().toUpperCase();
 

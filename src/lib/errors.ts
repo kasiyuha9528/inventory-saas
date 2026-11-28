@@ -6,6 +6,9 @@ export const GENERIC_MESSAGE =
 export const INVALID_INVITE_MESSAGE =
   "招待コードが正しくないか、すでに無効になっています。管理者に最新のコードを確認してください。";
 
+export const MAIL_FAILED_MESSAGE =
+  "在庫は更新しました。ただし通知メールの送信に失敗しました。次回の在庫減少時に再送します。";
+
 export const INVALID_QTY_MESSAGE = "数量は1以上の整数で入力してください。";
 
 export const stockOverMessage = () =>

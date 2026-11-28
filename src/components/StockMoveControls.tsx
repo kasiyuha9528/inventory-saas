@@ -7,7 +7,7 @@ type Props = {
   productId: string;
   name: string;
   /** 成功の表示は、行が絞り込みで消えても残るように、一覧の側で出す */
-  onDone: (message: string) => void;
+  onDone: (result: { message: string; warning?: string }) => void;
 };
 
 const button =
@@ -31,7 +31,7 @@ export default function StockMoveControls({ productId, name, onDone }: Props) {
       const result = await moveStock({ productId, type, quantity });
       if (result.ok) {
         setQuantity("");
-        onDone(result.message);
+        onDone(result);
       } else {
         setError(result.error);
       }

@@ -18,6 +18,8 @@ export const LOGIN_LOCK_MINUTES = 15;
 
 export const MAIL_RETRY_MAX = 3;
 export const MAIL_RETRY_DELAYS_MS = [1000, 2000, 4000] as const;
+// 1回の送信で返事を待つ時間
+export const MAIL_TIMEOUT_MS = 5000;
 
 // 再設定リンクを開いてから、新しいパスワードを設定できる時間
 export const RECOVERY_SESSION_MINUTES = 60;

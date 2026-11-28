@@ -11,7 +11,7 @@ import type { ProductListItem } from "@/lib/products";
 export default function ProductList({ products }: { products: ProductListItem[] }) {
   const [query, setQuery] = useState("");
   const [onlyLow, setOnlyLow] = useState(false);
-  const [notice, setNotice] = useState<string>();
+  const [notice, setNotice] = useState<{ message: string; warning?: string }>();
 
   // ページを離れても状態が残るので、入出庫の結果は離れるときに消す
   useLayoutEffect(() => () => setNotice(undefined), []);
@@ -90,10 +90,17 @@ export default function ProductList({ products }: { products: ProductListItem[] 
       {/* 画面の下に固定して、一覧のどこで操作しても見えるようにする */}
       {notice && (
         <div className="fixed inset-x-0 bottom-4 z-30 flex justify-center px-4">
-          <div className="flex max-w-lg items-start gap-3 rounded border border-green-300 bg-green-50 p-3 text-sm text-green-900 shadow-lg">
-            <p role="status" className="break-all">
-              {notice}
-            </p>
+          <div
+            className={`flex max-w-lg items-start gap-3 rounded border p-3 text-sm shadow-lg ${
+              notice.warning
+                ? "border-amber-400 bg-amber-50 text-amber-900"
+                : "border-green-300 bg-green-50 text-green-900"
+            }`}
+          >
+            <div role="status" className="space-y-1 break-all">
+              <p>{notice.message}</p>
+              {notice.warning && <p className="font-medium">{notice.warning}</p>}
+            </div>
             <button type="button" onClick={() => setNotice(undefined)} aria-label="閉じる">
               ×
             </button>
