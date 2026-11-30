@@ -111,7 +111,7 @@ export default function ProductList({ products }: { products: ProductListItem[] 
         </label>
       </div>
       <p className="text-xs text-gray-500">
-        発注の目安：在庫数がこの数を下回ると「発注が必要」になり、通知メールが届きます。見出しを押すと並べ替えられます。
+        発注の目安：在庫数がこの数値未満になると「発注が必要」になり、通知メールが届きます。見出しを押すと並べ替えられます。
       </p>
 
       {visible.length === 0 ? (
