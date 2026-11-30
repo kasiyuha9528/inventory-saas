@@ -7,7 +7,7 @@ import { PRODUCT_NAME_MAX, QUANTITY_MAX, SKU_MAX } from "@/config/limits";
 
 const skuHint = `半角英数字と「-」「_」、${SKU_MAX}文字以内`;
 const countHint = `0〜${QUANTITY_MAX.toLocaleString("ja-JP")}の整数`;
-const thresholdNote = "在庫数がこの数を下回ると「発注が必要」になり、通知メールが届きます。";
+const thresholdNote = "在庫数がこの数値未満になると「発注が必要」になり、通知メールが届きます。";
 const buttonClass =
   "rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
 

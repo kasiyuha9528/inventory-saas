@@ -38,13 +38,13 @@ async function sendLowStockMail({ productId, stock, threshold, operatorName }: L
   const storeName = store.name as string;
   return sendMail({
     to: store.notification_email as string,
-    subject: oneLine(`【在庫管理】${storeName}：${productName}が発注の目安を下回りました`),
+    subject: oneLine(`【在庫管理】${storeName}：${productName}が発注の目安未満になりました`),
     // 本文のひな形は要件定義書 3-19
     text: [
       `このメールは、在庫管理システムの「${storeName}」で、`,
       "通知先に登録されているメールアドレスにお送りしています。",
       "",
-      "在庫数が発注の目安を下回りました。発注をご検討ください。",
+      "在庫数が発注の目安未満になりました。発注をご検討ください。",
       "",
       `店舗名：${storeName}`,
       `商品名：${productName}`,
