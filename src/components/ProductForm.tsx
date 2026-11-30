@@ -7,6 +7,7 @@ import { PRODUCT_NAME_MAX, QUANTITY_MAX, SKU_MAX } from "@/config/limits";
 
 const skuHint = `半角英数字と「-」「_」、${SKU_MAX}文字以内`;
 const countHint = `0〜${QUANTITY_MAX.toLocaleString("ja-JP")}の整数`;
+const thresholdNote = "在庫数がこの数を下回ると「発注が必要」になり、通知メールが届きます。";
 const buttonClass =
   "rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
 
@@ -44,7 +45,12 @@ export function NewProductForm({ storeId }: { storeId: string }) {
       <FormField label="SKU" {...field("sku")} hint={skuHint} autoComplete="off" />
       <FormField label={`商品名（${PRODUCT_NAME_MAX}文字以内）`} {...field("name")} />
       <FormField label="最初の在庫数" {...field("stock")} hint={countHint} inputMode="numeric" />
-      <FormField label="発注点" {...field("threshold")} hint={countHint} inputMode="numeric" />
+      <FormField
+        label="発注の目安"
+        {...field("threshold")}
+        hint={`${countHint}。${thresholdNote}`}
+        inputMode="numeric"
+      />
       <Result state={state} />
       <button type="submit" disabled={pending} className={buttonClass}>
         {pending ? "登録中…" : "登録する"}
@@ -81,7 +87,7 @@ export function EditProductForm({ product, canEdit, readOnlyReason }: EditProps)
 
       <FormField label="SKU" {...field("sku")} hint={canEdit ? skuHint : undefined} autoComplete="off" />
       <FormField label="商品名" {...field("name")} />
-      <FormField label="発注点" {...field("threshold")} inputMode="numeric" />
+      <FormField label="発注の目安" {...field("threshold")} hint={thresholdNote} inputMode="numeric" />
 
       {canEdit ? (
         <>

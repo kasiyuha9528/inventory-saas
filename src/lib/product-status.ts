@@ -8,7 +8,7 @@ export const PRODUCT_STATUS_LABEL: Record<ProductStatus, string> = {
   out: "在庫切れ",
 };
 
-/** 在庫数が発注点を下回っているか(「発注が必要な商品だけ表示」の対象) */
+/** 在庫数が発注の目安を下回っているか(「発注が必要な商品だけ表示」の対象) */
 export const isBelowThreshold = (stock: number, threshold: number) => stock < threshold;
 
 export function productStatus(stock: number, threshold: number): ProductStatus {

@@ -64,7 +64,7 @@ export function productNameError(name: string): string | null {
   return null;
 }
 
-/** 在庫数・発注点の入力チェック(0〜上限の整数) */
+/** 在庫数・発注の目安の入力チェック(0〜上限の整数) */
 export function countError(value: string, label: string): string | null {
   if (!value) return `${label}を入力してください。`;
   if (!/^[0-9]+$/.test(value) || Number(value) > QUANTITY_MAX) {

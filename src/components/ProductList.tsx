@@ -4,29 +4,95 @@ import Link from "next/link";
 import { useLayoutEffect, useState } from "react";
 import StatusBadge from "@/components/StatusBadge";
 import StockMoveControls from "@/components/StockMoveControls";
+import {
+  centerCell,
+  fit,
+  nowrapCell,
+  numberCell,
+  tableClass,
+  textCell,
+  theadClass,
+} from "@/components/table-styles";
 import { isBelowThreshold } from "@/lib/product-status";
 import type { ProductListItem } from "@/lib/products";
 
-/** 検索と絞り込みは、読み込み済みの商品に対して画面の中で行う(3-9) */
+type SortKey = "sku" | "name" | "stock" | "threshold";
+type Sort = { key: SortKey; dir: "asc" | "desc" };
+
+// 文字の中の数字を数として比べる(「A-9」の次が「A-10」)
+const collator = new Intl.Collator("ja", { numeric: true });
+
+const compare = (a: ProductListItem, b: ProductListItem, key: SortKey) =>
+  key === "sku" || key === "name" ? collator.compare(a[key], b[key]) : a[key] - b[key];
+
+/**
+ * 並べ替える。並べ替えは安定(値が同じなら元の順番のまま)なので、
+ * 値が同じ商品は、読み込んだときの「登録が新しい順」になる
+ */
+function sortProducts(products: ProductListItem[], sort?: Sort) {
+  if (!sort) return products;
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return [...products].sort((a, b) => sign * compare(a, b, sort.key));
+}
+
+const ARROW = { asc: "▲", desc: "▼" } as const;
+
+type HeaderProps = {
+  label: string;
+  sortKey: SortKey;
+  sort?: Sort;
+  onSort: (key: SortKey) => void;
+  className: string;
+};
+
+/** 押すと並べ替える見出し。1回目は小さい順、もう一度押すと大きい順 */
+function SortHeader({ label, sortKey, sort, onSort, className }: HeaderProps) {
+  const active = sort?.key === sortKey ? sort.dir : undefined;
+  return (
+    <th
+      className={className}
+      aria-sort={active ? (active === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className="inline-flex items-center gap-1 font-semibold hover:text-gray-900"
+      >
+        {label}
+        <span aria-hidden className={active ? "text-gray-900" : "text-gray-300"}>
+          {active ? ARROW[active] : "▲"}
+        </span>
+      </button>
+    </th>
+  );
+}
+
+/** 検索・絞り込み・並べ替えは、読み込み済みの商品に対して画面の中で行う(3-9) */
 export default function ProductList({ products }: { products: ProductListItem[] }) {
   const [query, setQuery] = useState("");
   const [onlyLow, setOnlyLow] = useState(false);
+  const [sort, setSort] = useState<Sort>();
   const [notice, setNotice] = useState<{ message: string; warning?: string }>();
 
   // ページを離れても状態が残るので、入出庫の結果は離れるときに消す
   useLayoutEffect(() => () => setNotice(undefined), []);
 
+  const onSort = (key: SortKey) =>
+    setSort((prev) => ({ key, dir: prev?.key === key && prev.dir === "asc" ? "desc" : "asc" }));
+
   const keyword = query.trim().toLowerCase();
-  const visible = products.filter(
-    (p) =>
-      (!keyword ||
-        p.name.toLowerCase().includes(keyword) ||
-        p.sku.toLowerCase().includes(keyword)) &&
-      (!onlyLow || isBelowThreshold(p.stock, p.threshold)),
+  const visible = sortProducts(
+    products.filter(
+      (p) =>
+        (!keyword ||
+          p.name.toLowerCase().includes(keyword) ||
+          p.sku.toLowerCase().includes(keyword)) &&
+        (!onlyLow || isBelowThreshold(p.stock, p.threshold)),
+    ),
+    sort,
   );
 
-  const cell = "px-3 py-2";
-  const number = `${cell} text-right tabular-nums`;
+  const header = { sort, onSort };
 
   return (
     <div className="space-y-3">
@@ -44,40 +110,48 @@ export default function ProductList({ products }: { products: ProductListItem[] 
           発注が必要な商品だけ表示
         </label>
       </div>
+      <p className="text-xs text-gray-500">
+        発注の目安：在庫数がこの数を下回ると「発注が必要」になり、通知メールが届きます。見出しを押すと並べ替えられます。
+      </p>
 
       {visible.length === 0 ? (
         <p className="rounded border border-gray-200 bg-white p-4 text-sm text-gray-600">
           条件に一致する商品がありません。
         </p>
       ) : (
-        // 幅の狭い画面では、表の中だけを横にスクロールする
-        <div className="overflow-x-auto rounded border border-gray-200 bg-white">
-          <table className="w-full min-w-[50rem] text-sm">
-            <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-600">
+        // 見出しを固定して、表の中だけをスクロールする。幅の狭い画面では横にもスクロールする
+        <div className="max-h-[70vh] overflow-auto rounded border border-gray-200 bg-white">
+          <table className={`${tableClass} min-w-[44rem]`}>
+            <thead className={`${theadClass} sticky top-0 z-10 shadow-sm`}>
               <tr>
-                <th className={cell}>SKU</th>
-                <th className={cell}>商品名</th>
-                <th className={number}>在庫数</th>
-                <th className={number}>発注点</th>
-                <th className={cell}>状態</th>
-                <th className={cell}>入庫・出庫</th>
+                <SortHeader label="SKU" sortKey="sku" className={`${nowrapCell} ${fit}`} {...header} />
+                <SortHeader label="商品名" sortKey="name" className={nowrapCell} {...header} />
+                <SortHeader label="在庫数" sortKey="stock" className={`${numberCell} ${fit}`} {...header} />
+                <SortHeader
+                  label="発注の目安"
+                  sortKey="threshold"
+                  className={`${numberCell} ${fit}`}
+                  {...header}
+                />
+                <th className={`${centerCell} ${fit}`}>状態</th>
+                <th className={`${centerCell} ${fit}`}>入庫・出庫</th>
               </tr>
             </thead>
             <tbody>
               {visible.map((p) => (
                 <tr key={p.id} className="border-b border-gray-100 last:border-0">
-                  <td className={`${cell} font-mono text-xs`}>{p.sku}</td>
-                  <td className={`${cell} break-all`}>
+                  <td className={`${nowrapCell} font-mono text-xs`}>{p.sku}</td>
+                  <td className={textCell}>
                     <Link href={`/products/${p.id}`} className="text-blue-700 underline">
                       {p.name}
                     </Link>
                   </td>
-                  <td className={number}>{p.stock.toLocaleString("ja-JP")}</td>
-                  <td className={number}>{p.threshold.toLocaleString("ja-JP")}</td>
-                  <td className={cell}>
+                  <td className={numberCell}>{p.stock.toLocaleString("ja-JP")}</td>
+                  <td className={numberCell}>{p.threshold.toLocaleString("ja-JP")}</td>
+                  <td className={centerCell}>
                     <StatusBadge stock={p.stock} threshold={p.threshold} />
                   </td>
-                  <td className={cell}>
+                  <td className={centerCell}>
                     <StockMoveControls productId={p.id} name={p.name} onDone={setNotice} />
                   </td>
                 </tr>

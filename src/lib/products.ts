@@ -17,7 +17,10 @@ export type Product = ProductListItem & {
 // Supabase が1回で返す件数には上限があるので、分けて読み込む
 const FETCH_SIZE = 1000;
 
-/** 表示中の店舗の、削除していない商品をすべて取得する(SKU 順)。絞り込みは画面で行う */
+/**
+ * 表示中の店舗の、削除していない商品をすべて取得する(登録が新しい順)。
+ * 絞り込みと並べ替えは画面で行う(3-9)
+ */
 export async function listProducts(storeId: string): Promise<ProductListItem[]> {
   const supabase = await createClient();
   const rows: ProductListItem[] = [];
@@ -28,7 +31,9 @@ export async function listProducts(storeId: string): Promise<ProductListItem[]> 
       .select("id, sku, name, stock, threshold", { count: "exact" })
       .eq("store_id", storeId)
       .is("deleted_at", null)
-      .order("sku", { ascending: true })
+      // 分けて読み込んでも順番がずれないように、同じ日時なら id で順番を決める
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .range(rows.length, rows.length + FETCH_SIZE - 1);
     if (error) {
       console.error("[listProducts]", error.code, error.message);

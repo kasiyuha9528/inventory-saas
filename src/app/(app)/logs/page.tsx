@@ -6,11 +6,12 @@ import Pager from "@/components/history/Pager";
 import { getAppContext } from "@/lib/auth";
 import { getStoreEditLogs, getStoreStockLogs, type StockLogType } from "@/lib/history";
 import {
-  isPeriodReversed,
+  defaultPeriod,
   parseDate,
   parsePage,
   parseStockType,
-  PERIOD_ERROR,
+  periodError,
+  todayInJapan,
   toPeriod,
 } from "@/lib/history-params";
 
@@ -51,14 +52,19 @@ async function Logs({ searchParams }: Pick<Props, "searchParams">) {
   if (!current) return null;
 
   const tab: Tab = query.tab === "edit" ? "edit" : "stock";
+  const today = todayInJapan();
+  // 期間の指定がない(開いたとき・「条件を解除」)ときは、直近の期間を表示する
+  const specified = query.from !== undefined || query.to !== undefined;
+  const period = specified
+    ? { from: parseDate(query.from), to: parseDate(query.to) }
+    : defaultPeriod(today);
   const conditions: Conditions = {
     tab,
     type: tab === "stock" ? parseStockType(query.type) : undefined,
-    from: parseDate(query.from),
-    to: parseDate(query.to),
+    ...period,
   };
   const { from, to } = conditions;
-  const reversed = isPeriodReversed(from, to);
+  const error = periodError(from, to, today);
 
   return (
     <div className="space-y-4">
@@ -84,10 +90,11 @@ async function Logs({ searchParams }: Pick<Props, "searchParams">) {
       <LogFilter
         key={`${current.storeId}|${logsHref(conditions)}`}
         {...conditions}
-        error={reversed ? PERIOD_ERROR : undefined}
+        today={today}
+        error={error}
       />
 
-      {!reversed && (
+      {!error && (
         <Results storeId={current.storeId} conditions={conditions} page={parsePage(query.page)} />
       )}
     </div>
@@ -105,7 +112,7 @@ async function Results({
 }) {
   const { tab, type, from, to } = conditions;
   const period = toPeriod(from, to);
-  const emptyMessage = type || from || to ? "条件に一致する履歴はありません。" : undefined;
+  const emptyMessage = "条件に一致する履歴はありません。";
 
   if (tab === "edit") {
     const logs = await getStoreEditLogs(storeId, page, period);

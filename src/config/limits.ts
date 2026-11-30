@@ -12,6 +12,9 @@ export const PRODUCT_NAME_MAX = 100;
 export const QUANTITY_MAX = 999_999;
 export const ADJUST_MEMO_MAX = 200;
 export const HISTORY_PAGE_SIZE = 10;
+// 履歴一覧の期間(開始日と終了日を含む日数)。最初は直近14日間を表示し、最長31日まで指定できる
+export const HISTORY_DEFAULT_DAYS = 14;
+export const HISTORY_PERIOD_MAX_DAYS = 31;
 
 export const LOGIN_MAX_FAILURES = 5;
 export const LOGIN_LOCK_MINUTES = 15;

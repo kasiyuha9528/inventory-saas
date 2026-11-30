@@ -77,7 +77,7 @@ export default function StoreInfoForm({ storeId, store }: { storeId: string; sto
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         error={fieldErrors?.email}
-        hint="在庫数が発注点を下回ったときの通知メールが届きます。"
+        hint="在庫数が発注の目安を下回ったときの通知メールが届きます。"
         className="bg-white"
       />
       <ResultMessage result={result} />

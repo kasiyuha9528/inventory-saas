@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 
 type LowStock = {
   productId: string;
-  /** 更新したあとの在庫数と、そのときの発注点(RPC が返した値) */
+  /** 更新したあとの在庫数と、そのときの発注の目安(RPC が返した値) */
   stock: number;
   threshold: number;
   /** 操作した人の名前 */
@@ -38,19 +38,27 @@ async function sendLowStockMail({ productId, stock, threshold, operatorName }: L
   const storeName = store.name as string;
   return sendMail({
     to: store.notification_email as string,
-    subject: oneLine(`【在庫アラート】${storeName}：${productName}が発注点を下回りました`),
+    subject: oneLine(`【在庫管理】${storeName}：${productName}が発注の目安を下回りました`),
+    // 本文のひな形は要件定義書 3-19
     text: [
-      "在庫数が発注点を下回りました。",
+      `このメールは、在庫管理システムの「${storeName}」で、`,
+      "通知先に登録されているメールアドレスにお送りしています。",
+      "",
+      "在庫数が発注の目安を下回りました。発注をご検討ください。",
       "",
       `店舗名：${storeName}`,
       `商品名：${productName}`,
       `SKU：${data.sku as string}`,
       `現在の在庫数：${stock.toLocaleString("ja-JP")}`,
-      `発注点：${threshold.toLocaleString("ja-JP")}`,
+      `発注の目安：${threshold.toLocaleString("ja-JP")}`,
       `操作した人：${operatorName}`,
       "",
       "商品の画面：",
       `${appUrl}/products/${productId}`,
+      "",
+      "――――――――――",
+      "このメールは送信専用です。返信いただいてもお答えできません。",
+      "通知先の変更は、店舗の管理者（owner）が「店舗設定」から行えます。",
     ].join("\n"),
   });
 }

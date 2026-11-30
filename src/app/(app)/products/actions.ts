@@ -56,7 +56,7 @@ export async function createProduct(
     sku: skuError(values.sku),
     name: productNameError(values.name),
     stock: countError(values.stock, "在庫数"),
-    threshold: countError(values.threshold, "発注点"),
+    threshold: countError(values.threshold, "発注の目安"),
   });
   if (fieldErrors) return { fieldErrors, values };
 
@@ -90,7 +90,7 @@ export async function updateProduct(
   const fieldErrors = collect({
     sku: skuError(values.sku),
     name: productNameError(values.name),
-    threshold: countError(values.threshold, "発注点"),
+    threshold: countError(values.threshold, "発注の目安"),
   });
   if (fieldErrors) return { fieldErrors, values };
 

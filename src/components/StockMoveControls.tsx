@@ -40,7 +40,7 @@ export default function StockMoveControls({ productId, name, onDone }: Props) {
 
   return (
     <div>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center justify-center gap-1">
         <input
           type="text"
           inputMode="numeric"
@@ -75,7 +75,7 @@ export default function StockMoveControls({ productId, name, onDone }: Props) {
         </button>
       </div>
       {error && (
-        <p role="alert" className="mt-1 max-w-xs text-xs text-red-600">
+        <p role="alert" className="mx-auto mt-1 max-w-xs whitespace-normal text-left text-xs text-red-600">
           {error}
         </p>
       )}
