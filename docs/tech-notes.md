@@ -241,6 +241,8 @@ RPC関数はすべて `SECURITY DEFINER` と `SET search_path = ''` で作り、
 | `products_edit_log` | `products` の更新後 | `sku`・`name`・`threshold` の変化を `changes` にまとめて `product_edit_logs` に1行記録する。`deleted_at` が NULL から値に変わったら `kind = 'delete'`。`stock` と `low_stock_notified` だけの変化では記録しない。`user_id` は `auth.uid()` |
 | `store_members_guard` | `store_members` の更新・削除の前 | 自分自身の行の変更・削除と、店舗の owner が0人になる変更を拒否する |
 
+**アカウントの削除（2026/11/30 追加）**：画面からは削除できず、運営者が Supabase の管理画面（Authentication → Users）か SQL で行う。`auth.users` を消すと `profiles`、`store_members` の順に自動で消える（`on delete cascade`）。`stock_logs` と `product_edit_logs` の `user_id` は削除を許さない外部キーなので、履歴が1件でもある人は削除がエラーになり、全体が取り消される。所属の自動削除でも `store_members_guard` が動くので、店舗のただ1人の owner も削除できない。SQL エディターでは `auth.uid()` が空になるが、「owner が0人になる」の判定は誰が操作しても通る。ただし、DB の管理者がトリガーを止めた（`alter table … disable trigger`）状態では防げない。owner が0人の店舗ができた場合は、運営者が SQL で残っているメンバーのロールを `owner` に戻す。この動きは定義から判断したもので、実際の削除ではまだ確かめていない。
+
 **すべての店舗から外された人**：許可なしでは店舗を作れない（2026/11/24 決定）。ログインすると「所属している店舗がありません。招待コードで参加してください。」という画面を出し、招待コードでの参加（3-7）だけをできるようにする。
 
 ## 6. 認証の設定
