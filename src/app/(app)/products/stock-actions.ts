@@ -6,6 +6,7 @@ import { getAppContext } from "@/lib/auth";
 import {
   INVALID_QTY_MESSAGE,
   MAIL_FAILED_MESSAGE,
+  PRODUCT_NOT_FOUND_MESSAGE,
   rpcErrorMessage,
   stockOverMessage,
 } from "@/lib/errors";
@@ -23,7 +24,7 @@ export type MoveType = "inbound" | "outbound";
 
 type RpcRow = { new_stock: number; product_threshold: number; should_notify: boolean };
 
-const NOT_FOUND = "商品が見つかりません。";
+const NOT_FOUND = PRODUCT_NOT_FOUND_MESSAGE;
 
 /** 通知が必要ならメールを送り、送れなかったときは画面に出す注意を返す(3-19) */
 async function notifyIfNeeded(productId: string, row: RpcRow, operatorName: string) {

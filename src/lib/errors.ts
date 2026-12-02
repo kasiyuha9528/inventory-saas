@@ -9,6 +9,14 @@ export const INVALID_INVITE_MESSAGE =
 export const MAIL_FAILED_MESSAGE =
   "在庫は更新しました。ただし通知メールの送信に失敗しました。次回の在庫減少時に再送します。";
 
+export const PRODUCT_NOT_FOUND_MESSAGE = "商品が見つかりません。";
+
+export const PRODUCT_DELETED_MESSAGE = "この商品は削除されています。";
+
+/** 商品情報の編集で、画面を開いたあとにほかの人が同じ項目を変えていたとき(3-12) */
+export const PRODUCT_CONFLICT_MESSAGE =
+  "商品情報が変更されています。再読み込みを行ってから、もう一度編集してください。";
+
 export const INVALID_QTY_MESSAGE = "数量は1以上の整数で入力してください。";
 
 export const stockOverMessage = () =>
