@@ -262,6 +262,66 @@
 - **原因**: アカウントの削除は画面にない機能なので、検討の範囲から外れていた
 - **解決**: DB の定義を調べ、履歴がある人とただ1人の owner は、外部キーとトリガーで削除が止まることを確かめた(確認用 SQL は最後に取り消すので、データは残らない)。退会の機能は今回の範囲外として、要件定義書に書いた
 
+## ソースコードの流れ
+
+### ログインから商品一覧まで
+
+ログイン画面を開いてから商品一覧が表示されるまで、コードは次の順番でたどれる。ファイル名だけでなく、画面からどの関数へ進み、その関数がどこへ処理を渡すかを追う。
+
+#### 1. `src/proxy.ts` — ページを開く前の入口
+
+- `proxy` 関数(16行目)がページへのリクエストを受け取る。
+- `supabase.auth.getClaims()`(44行目)で、ログイン情報のトークンが有効かを軽く確認する。`claims` はトークンに含まれる利用者などの情報で、ここではログイン済みかどうかの判断に使う。
+- `GUEST_PATHS` は `/login` と `/signup`、`OPEN_PATHS` は `/auth/confirm` と `/forgot-password` の一覧。
+- `loggedIn === isGuestOnly`(49行目)なら、ログイン済みの人がログイン・登録画面を開こうとしているか、未ログインの人がログイン必須ページを開こうとしている。前者は `/products`、後者は `/login` に移動させる。
+- この `getClaims()` は入口での案内用の確認。データを読むときの本人確認は、後の `getAppContext()` で `getUser()` を使って行い、データごとのアクセス制御は DB の RLS が担う。
+
+#### 2. `src/app/(auth)/login/page.tsx` — ログイン画面と送信先
+
+- `LoginPage`(27行目)がログインフォームを作る。
+- `useActionState(login, undefined)`(28行目)で、フォームの送信先として `login` 関数を登録し、送信後の状態(エラーなど)も受け取る。
+- `<form action={action}>`(31行目)が、フォーム送信を上記の `login` 関数につなぐ。
+- メール、パスワード、CAPTCHA を入力してログインボタンを押すと、フォームの値がサーバー側の処理に送られる。
+
+#### 3. `src/app/(auth)/actions.ts` — 入力確認、ロック確認、認証
+
+- `login`(59行目)がフォームから呼ばれる Server Action。
+- メールアドレスとパスワードを取り出し(60〜61行目)、空欄があればエラーを返して終了する(64〜68行目)。返したエラーはログイン画面の `state` に入り、画面に表示される。
+- 管理用クライアントで `get_login_lock` を呼び(70〜71行目)、アカウントがロック中かを確認する。ロック中、またはロックの確認に失敗した場合は、認証へ進まない。
+- `createClient()` で作った通常のサーバー用クライアントから、`signInWithPassword`(80行目)を呼び、Supabase Auth にメール・パスワード・CAPTCHA トークンを渡す。
+- 認証失敗なら、メールまたはパスワード違いの場合は失敗回数を記録する(90行目)。確認メール未完了や CAPTCHA 失敗などは、それぞれに応じたエラーを返す(101〜107行目)。
+- 認証成功なら、失敗回数をリセットし(112行目)、`completePendingSignup`(115行目)で確認メール後に保留されていた店舗作成・参加処理があれば完了させる。その後 `redirect`(116行目)で `/products` へ移動する。
+
+#### 4. `src/app/(app)/layout.tsx` — ログイン後ページの共通部分
+
+- `/products` は `(app)` グループ内にあるので、商品一覧ページを表示する前に `AppLayout` が実行される(10行目)。
+- `AppShell`(20行目)が `getAppContext()`(21行目)を呼び、ログイン利用者と店舗の情報を準備する。
+- 店舗に所属していない場合は店舗を作る・参加する画面を表示する(24行目)。所属があれば、メニュー、店舗名、ロールを表示して、ページ本体をレイアウト内に置く(32〜48行目)。
+
+#### 5. `src/lib/auth.ts` — 本人確認と所属店舗の取得
+
+- `getAppContext`(32行目)がサーバー用 Supabase クライアントを作る(33行目)。
+- `supabase.auth.getUser()`(35行目)でサーバー側から利用者を確認する。利用者が確認できなければ `/login` へ戻す(37行目)。
+- `profiles` と `store_members` を並行して読み込み(39〜54行目)、プロフィール、所属店舗、ロール、許可を集める。
+- 前回使った店舗が現在も所属店舗に含まれていればそれを選び、そうでなければ最初の所属店舗を選ぶ(73〜75行目)。この情報を `AppShell` とページに返す。
+
+#### 6. `src/lib/supabase/server.ts` — サーバー用クライアントを作る場所
+
+- `createClient()`(8行目)は Server Component や Server Action から使う Supabase クライアントを作る。
+- Next.js の Cookie を読み、ログイン状態を Supabase との通信に引き継ぐ(17〜24行目)。このクライアントは公開用キーを使い、DB の権限は RLS によって判断される。
+- そのため、前の `actions.ts` と `auth.ts` にある `createClient()` の呼び出しは、この関数へつながる。
+
+#### 7. `src/app/(app)/products/page.tsx` と `src/lib/products.ts` — 商品を取得して表示
+
+- 商品ページの `Products`(15行目)が `getAppContext()` を呼び、現在の店舗を確認する(16行目)。
+- 所属店舗がある場合、`listProducts(current.storeId)`(19行目)を呼ぶ。
+- 実際の取得処理は `src/lib/products.ts` の `listProducts`(24行目)。`products` テーブルから、指定された店舗に所属し、削除されていない商品を読み込む。
+- 取得した商品配列を `ProductList` に渡す(40行目)。`src/components/ProductList.tsx` が一覧を描画し、検索・絞り込み・並べ替えを行う。
+
+#### 読むときの道順
+
+エディターでは、まず `src/proxy.ts` の `proxy` を開き、`getClaims` の次にリダイレクト条件を読む。次にログインページの `useActionState(login, undefined)` を見つけて `actions.ts` の `login` へ移動する。成功時の `redirect("/products")` から `(app)/layout.tsx`、`getAppContext()`、`products/page.tsx`、`listProducts()` の順に追うと、ブラウザーの操作から DB の読み込みまでを確認できる。
+
 ## 振り返り
 
 ### うまくいったこと
